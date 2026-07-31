@@ -31,11 +31,10 @@ export interface Module {
   name: string
 }
 
-export const FINANCE_ROLES = ['admin', 'admin_senior', 'ceo'] as const
+export const FINANCE_ROLES = ['member', 'admin'] as const
 export const FINANCE_ROLE_LABELS: Record<string, string> = {
-  admin:        'Admin',
-  admin_senior: 'Admin Senior',
-  ceo:          'CEO',
+  member: 'Member',
+  admin:  'Admin',
 }
 
 // ---------------------------------------------------------------------------
@@ -145,6 +144,22 @@ export async function listTenantUsers(tenantId: string): Promise<TenantUser[]> {
       role:       r.role,
     })),
   }))
+}
+
+export async function provisionTenantUserWithAuth(
+  tenantId:    string,
+  email:       string,
+  password:    string,
+  username:    string,
+  displayName: string,
+  tenantRole:  'admin' | 'member',
+  moduleRoles: { moduleCode: string; role: string }[],
+): Promise<void> {
+  const { data, error } = await supabase.functions.invoke('provision-tenant-user', {
+    body: { tenantId, email, password, username, displayName, tenantRole, moduleRoles },
+  })
+  if (error) throw new Error(error.message)
+  if (data?.error) throw new Error(data.error)
 }
 
 export async function provisionTenantUser(

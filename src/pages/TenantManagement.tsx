@@ -2,7 +2,7 @@ import { useState, useEffect, useCallback } from 'react'
 import type { PlatformProfile } from '../lib/session'
 import {
   listTenants, listModules, createTenant, updateTenant, setTenantModules,
-  listTenantUsers, provisionTenantUser, updateTenantUser,
+  listTenantUsers, provisionTenantUserWithAuth, updateTenantUser,
   FINANCE_ROLES, FINANCE_ROLE_LABELS,
   type Tenant, type TenantUser, type Module,
 } from '../lib/tenantAdmin'
@@ -17,13 +17,13 @@ function formatDate(d: string) {
 
 const MODULE_ROLE_OPTIONS: Record<string, string[]> = {
   finance:    [...FINANCE_ROLES],
-  operations: ['admin', 'staff'],
-  screening:  ['admin', 'staff'],
+  operations: ['member', 'admin'],
+  screening:  ['member', 'admin'],
 }
 const MODULE_ROLE_LABELS: Record<string, Record<string, string>> = {
   finance:    FINANCE_ROLE_LABELS,
-  operations: { admin: 'Admin', staff: 'Staff' },
-  screening:  { admin: 'Admin', staff: 'Staff' },
+  operations: { member: 'Member', admin: 'Admin' },
+  screening:  { member: 'Member', admin: 'Admin' },
 }
 
 // ---------------------------------------------------------------------------
@@ -136,7 +136,8 @@ function UserPanel({
   tenantId: string; user?: TenantUser; enabledModules: string[];
   onSave: () => void; onClose: () => void
 }) {
-  const [authUserId,  setAuthUserId]  = useState(user?.authUserId ?? '')
+  const [email,       setEmail]       = useState('')
+  const [password,    setPassword]    = useState('')
   const [username,    setUsername]    = useState(user?.username ?? '')
   const [displayName, setDisplayName] = useState(user?.displayName ?? '')
   const [tenantRole,  setTenantRole]  = useState<'admin'|'member'>(user?.tenantRole as any ?? 'member')
@@ -153,7 +154,12 @@ function UserPanel({
   const [error,  setError]  = useState<string | null>(null)
 
   async function handleSave() {
-    if (!user && !authUserId.trim()) { setError('User ID wajib diisi.'); return }
+    if (!user && (!email.trim() || !username.trim())) {
+      setError('Email dan username wajib diisi.'); return
+    }
+    if (!user && password.length < 6) {
+      setError('Password minimal 6 karakter.'); return
+    }
     setSaving(true); setError(null)
     try {
       const roles = Object.entries(moduleRoles)
@@ -163,7 +169,7 @@ function UserPanel({
       if (user) {
         await updateTenantUser(user.id, displayName, tenantRole, isActive, roles)
       } else {
-        await provisionTenantUser(tenantId, authUserId.trim(), username, displayName, tenantRole, roles)
+        await provisionTenantUserWithAuth(tenantId, email.trim(), password.trim(), username.trim(), displayName, tenantRole, roles)
       }
       onSave()
     } catch (e) { setError(e instanceof Error ? e.message : 'Terjadi kesalahan.'); setSaving(false) }
@@ -182,21 +188,24 @@ function UserPanel({
 
           {!user && (
             <>
-              <div className="rounded-lg bg-blue-50 border border-blue-100 px-4 py-3 text-sm text-blue-700">
-                Buat akun di <strong>Supabase Dashboard → Authentication → Users</strong> dulu, lalu copy User ID-nya ke sini.
+              <div>
+                <label className="block text-sm font-medium text-slate-700 mb-1">Email <span className="text-red-500">*</span></label>
+                <input type="email" value={email} onChange={e => setEmail(e.target.value)}
+                  placeholder="nama@email.com"
+                  className="w-full rounded-lg border border-slate-300 px-3 py-2 text-sm focus:outline-none focus:ring-2 focus:ring-indigo-500" />
               </div>
               <div>
-                <label className="block text-sm font-medium text-slate-700 mb-1">User ID <span className="text-red-500">*</span></label>
-                <input value={authUserId} onChange={e => setAuthUserId(e.target.value)}
-                  placeholder="xxxxxxxx-xxxx-xxxx-xxxx-xxxxxxxxxxxx"
-                  className="w-full rounded-lg border border-slate-300 px-3 py-2 text-sm font-mono focus:outline-none focus:ring-2 focus:ring-indigo-500" />
+                <label className="block text-sm font-medium text-slate-700 mb-1">Password <span className="text-red-500">*</span></label>
+                <input type="password" value={password} onChange={e => setPassword(e.target.value)}
+                  placeholder="Min. 8 karakter"
+                  className="w-full rounded-lg border border-slate-300 px-3 py-2 text-sm focus:outline-none focus:ring-2 focus:ring-indigo-500" />
               </div>
               <div>
-                <label className="block text-sm font-medium text-slate-700 mb-1">Username</label>
+                <label className="block text-sm font-medium text-slate-700 mb-1">Username <span className="text-red-500">*</span></label>
                 <input value={username} onChange={e => setUsername(e.target.value.toLowerCase())}
                   placeholder="maureen"
                   className="w-full rounded-lg border border-slate-300 px-3 py-2 text-sm focus:outline-none focus:ring-2 focus:ring-indigo-500" />
-                <p className="mt-1 text-xs text-slate-400">Login: username@{tenantId}.dentaloka.com</p>
+                <p className="mt-1 text-xs text-slate-400">Untuk identifikasi internal dalam tenant.</p>
               </div>
             </>
           )}
@@ -463,7 +472,7 @@ export default function TenantManagement({ profile, onSignOut }: Props) {
 
       {(showNewUser || editUser) && selectedTenant && (
         <UserPanel
-          tenantId={selectedTenant.slug}
+          tenantId={selectedTenant.id}
           user={editUser}
           enabledModules={selectedTenant.modules}
           onSave={() => { setShowNewUser(false); setEditUser(undefined); void reloadUsers() }}

@@ -15,7 +15,7 @@ export async function fetchPlatformProfile(): Promise<PlatformProfile | null> {
 
   const { data, error } = await supabase
     .from('user_app_roles')
-    .select('display_name, is_active')
+    .select('is_active')
     .eq('user_id', user.id)
     .eq('app', 'platform')
     .eq('role', 'admin')
@@ -23,5 +23,5 @@ export async function fetchPlatformProfile(): Promise<PlatformProfile | null> {
 
   if (error || !data || !data.is_active) return null
 
-  return { userId: user.id, displayName: data.display_name ?? null }
+  return { userId: user.id, displayName: user.email ?? null }
 }
