@@ -58,8 +58,8 @@ begin
     jsonb_build_object('sub', v_uid::text, 'email', 'kelvin@dentaloka.com'),
     'email', now(), now(), now());
 
-  insert into user_app_roles (user_id, app, role, all_companies, display_name, is_active)
-  values (v_uid, 'platform', 'admin', true, 'Kelvin Tantono', true);
+  insert into user_app_roles (user_id, app, role, is_active)
+  values (v_uid, 'platform', 'admin', true);
 
   raise notice 'Created: kelvin@dentaloka.com (platform admin / CEO)';
 end $$;
@@ -90,8 +90,8 @@ begin
     jsonb_build_object('sub', v_uid::text, 'email', 'superadmin@dentaloka.com'),
     'email', now(), now(), now());
 
-  insert into user_app_roles (user_id, app, role, all_companies, display_name, is_active)
-  values (v_uid, 'platform', 'admin', true, 'Super Admin', true);
+  insert into user_app_roles (user_id, app, role, is_active)
+  values (v_uid, 'platform', 'admin', true);
 
   raise notice 'Created: superadmin@dentaloka.com (platform admin)';
 end $$;
